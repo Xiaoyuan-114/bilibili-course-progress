@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "B站网课进度条",
+  "version": "1.0.0",
+  "description": "在多P网课的视频选集上方显示课程总进度与当前P进度",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "host_permissions": ["*://api.bilibili.com/*"],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://www.bilibili.com/video/*", "*://bilibili.com/video/*"],
+      "js": ["src/content.js"],
+      "css": ["src/style.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["*://www.bilibili.com/video/*", "*://bilibili.com/video/*"],
+      "js": ["src/page-bridge.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    }
+  ]
+}

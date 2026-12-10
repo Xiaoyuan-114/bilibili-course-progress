@@ -1,0 +1,67 @@
+.bcp-progress {
+  padding: 10px 14px 9px;
+  border-bottom: 1px solid #f1f2f3;
+  box-sizing: border-box;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #61666d;
+  user-select: none;
+}
+
+.bcp-progress .bcp-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 19px;
+}
+
+.bcp-progress .bcp-label {
+  color: #18191c;
+  font-weight: 500;
+  flex: none;
+}
+
+.bcp-progress .bcp-part {
+  color: #9499a0;
+  flex: none;
+}
+
+.bcp-progress .bcp-pct {
+  margin-left: auto;
+  flex: none;
+  color: #00aeec;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bcp-progress .bcp-pct-cur {
+  color: #fb7299;
+}
+
+.bcp-progress .bcp-bar {
+  height: 4px;
+  margin: 3px 0 8px;
+  background: #f1f2f3;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.bcp-progress .bcp-bar-thin {
+  height: 3px;
+  margin: 2px 0 1px;
+}
+
+.bcp-progress .bcp-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 2px;
+  transition: width 0.15s linear;
+}
+
+.bcp-progress .bcp-fill-total {
+  background: #00aeec;
+}
+
+.bcp-progress .bcp-fill-cur {
+  background: #fb7299;
+}
