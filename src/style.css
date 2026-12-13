@@ -111,28 +111,6 @@
   color: #9499a0;
 }
 
-.bcp-progress .bcp-target-editor {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
-  margin-top: 4px;
-  font-size: 12px;
-  color: #61666d;
-}
-
-.bcp-progress .bcp-target-editor input {
-  width: 56px;
-  padding: 2px 6px;
-  border: 1px solid #e3e5e7;
-  border-radius: 4px;
-  background: #fff;
-  color: #18191c;
-  font: inherit;
-  font-size: 12px;
-  line-height: 1.4;
-}
-
 .bcp-progress .bcp-btn {
   border: 0;
   border-radius: 4px;
@@ -147,4 +125,46 @@
 
 .bcp-progress .bcp-btn:hover {
   background: #00a1d6;
+}
+
+html.bcp-picking .video-pod__item {
+  cursor: crosshair !important;
+}
+
+.video-pod__item.bcp-target-row {
+  position: relative;
+  background: rgba(0, 174, 236, 0.08) !important;
+  box-shadow: inset 3px 0 0 #00aeec;
+}
+
+.video-pod__item.bcp-pick-row {
+  position: relative;
+  background: rgba(251, 114, 153, 0.1) !important;
+  box-shadow: inset 3px 0 0 #fb7299;
+}
+
+.video-pod__item.bcp-target-row::after,
+.video-pod__item.bcp-pick-row::after {
+  position: absolute;
+  right: 52px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 10px;
+  line-height: 16px;
+  padding: 0 4px;
+  border-radius: 3px;
+  color: #fff;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.video-pod__item.bcp-target-row::after {
+  content: "⚑ 目标";
+  background: #00aeec;
+}
+
+.video-pod__item.bcp-pick-row::after {
+  content: "⚑ 选定";
+  background: #fb7299;
 }

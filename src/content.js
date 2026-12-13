@@ -17,6 +17,8 @@
     video: null,
     endPage: null,
     markLoadedKey: null,
+    picking: false,
+    pendingEndPage: null,
   };
 
   function parseLocation() {
@@ -211,15 +213,10 @@
       '  <span class="bcp-target-text" id="bcp-target-text" aria-live="polite"></span>',
       '  <span class="bcp-target-actions">',
       '    <button type="button" class="bcp-link" id="bcp-set-target">设置</button>',
+      '    <button type="button" class="bcp-btn" id="bcp-save-target" hidden>保存</button>',
+      '    <button type="button" class="bcp-link" id="bcp-cancel-pick" hidden>取消</button>',
       '    <button type="button" class="bcp-link bcp-link-quiet" id="bcp-clear-target" hidden>清除</button>',
       '  </span>',
-      '</div>',
-      '<div class="bcp-target-editor" id="bcp-target-editor" hidden>',
-      '  <span>看到第</span>',
-      '  <input type="number" id="bcp-target-input" min="1" inputmode="numeric" aria-label="终点P号">',
-      '  <span>P 结束</span>',
-      '  <button type="button" class="bcp-btn" id="bcp-target-save">确定</button>',
-      '  <button type="button" class="bcp-link" id="bcp-target-cancel">取消</button>',
       '</div>',
     ].join('');
     bindTargetUi(root);
@@ -228,63 +225,102 @@
 
   function bindTargetUi(root) {
     const setBtn = root.querySelector('#bcp-set-target');
+    const saveBtn = root.querySelector('#bcp-save-target');
+    const cancelBtn = root.querySelector('#bcp-cancel-pick');
     const clearBtn = root.querySelector('#bcp-clear-target');
-    const saveBtn = root.querySelector('#bcp-target-save');
-    const cancelBtn = root.querySelector('#bcp-target-cancel');
-    const input = root.querySelector('#bcp-target-input');
-    if (setBtn) setBtn.addEventListener('click', openTargetEditor);
+    if (setBtn) setBtn.addEventListener('click', enterPickMode);
+    if (saveBtn) saveBtn.addEventListener('click', savePending);
+    if (cancelBtn) cancelBtn.addEventListener('click', exitPickMode);
     if (clearBtn) {
       clearBtn.addEventListener('click', () => {
         clearMark();
-        closeTargetEditor();
-      });
-    }
-    if (saveBtn) saveBtn.addEventListener('click', commitTargetEditor);
-    if (cancelBtn) cancelBtn.addEventListener('click', closeTargetEditor);
-    if (input) {
-      input.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault();
-          commitTargetEditor();
-        } else if (event.key === 'Escape') {
-          event.preventDefault();
-          closeTargetEditor();
-        }
       });
     }
   }
 
-  function openTargetEditor() {
-    if (!state.pages || state.pages.length <= 1) return;
-    const root = document.getElementById(ROOT_ID);
-    if (!root) return;
-    const editor = root.querySelector('#bcp-target-editor');
-    const input = root.querySelector('#bcp-target-input');
-    if (!editor || !input) return;
-    const current = endPageClamped() || Math.min(Math.max(state.currentP, 1), state.pages.length);
-    input.max = String(state.pages.length);
-    input.value = String(current);
-    editor.hidden = false;
-    input.focus();
-    input.select();
+  const PICK_EVENTS = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'];
+
+  function pageForItem(item) {
+    if (!state.pages || state.pages.length === 0) return null;
+    const items = Array.from(document.querySelectorAll('.video-pod__item'));
+    const idx = items.indexOf(item);
+    if (idx >= 0 && state.pages[idx]) return state.pages[idx].page;
+    const key = item.getAttribute('data-key');
+    if (key) {
+      const byKey = state.pages.find((pg) => String(pg.cid) === key);
+      if (byKey) return byKey.page;
+    }
+    return null;
   }
 
-  function closeTargetEditor() {
-    const root = document.getElementById(ROOT_ID);
-    const editor = root && root.querySelector('#bcp-target-editor');
-    if (editor) editor.hidden = true;
+  function onPickKeydown(event) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      exitPickMode();
+    }
   }
 
-  function commitTargetEditor() {
-    if (!state.pages || state.pages.length <= 1) return;
-    const root = document.getElementById(ROOT_ID);
-    const input = root && root.querySelector('#bcp-target-input');
-    if (!input) return;
-    const raw = parseInt(input.value, 10);
-    if (!Number.isFinite(raw)) return;
-    const page = Math.min(Math.max(raw, 1), state.pages.length);
+  function onPickEvent(event) {
+    if (!state.picking) return;
+    if (!(event.target instanceof Element)) return;
+    const item = event.target.closest('.video-pod__item');
+    if (!item) return;
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    if (event.type === 'click') {
+      event.preventDefault();
+      const page = pageForItem(item);
+      if (page) {
+        state.pendingEndPage = page;
+        updateUi();
+      }
+    }
+  }
+
+  function enterPickMode() {
+    if (!state.pages || state.pages.length <= 1 || state.picking) return;
+    state.picking = true;
+    state.pendingEndPage = null;
+    document.documentElement.classList.add('bcp-picking');
+    for (const type of PICK_EVENTS) document.addEventListener(type, onPickEvent, true);
+    document.addEventListener('keydown', onPickKeydown, true);
+    updateUi();
+  }
+
+  function detachPickListeners() {
+    document.documentElement.classList.remove('bcp-picking');
+    for (const type of PICK_EVENTS) document.removeEventListener(type, onPickEvent, true);
+    document.removeEventListener('keydown', onPickKeydown, true);
+  }
+
+  function exitPickMode() {
+    if (!state.picking) return;
+    detachPickListeners();
+    state.picking = false;
+    state.pendingEndPage = null;
+    updateUi();
+  }
+
+  function savePending() {
+    if (!state.picking || state.pendingEndPage == null) return;
+    if (!state.pages || state.pages.length === 0) return;
+    const page = Math.min(Math.max(state.pendingEndPage, 1), state.pages.length);
+    detachPickListeners();
+    state.picking = false;
+    state.pendingEndPage = null;
     setMark(page);
-    closeTargetEditor();
+  }
+
+  function refreshRowMarks() {
+    const items = Array.from(document.querySelectorAll('.video-pod__item'));
+    if (items.length === 0 || !state.pages) return;
+    const marked = endPageClamped();
+    const pending = state.picking ? state.pendingEndPage : null;
+    items.forEach((item, idx) => {
+      const page = state.pages[idx] ? state.pages[idx].page : null;
+      item.classList.toggle('bcp-pick-row', pending != null && page === pending);
+      item.classList.toggle('bcp-target-row', pending == null && marked != null && page === marked);
+    });
   }
 
   function insertPoint() {
@@ -304,6 +340,7 @@
   }
 
   function removeUi() {
+    exitPickMode();
     const root = document.getElementById(ROOT_ID);
     if (root) root.remove();
   }
@@ -381,9 +418,24 @@
     setWidth('bcp-total-fill', data.totalPct);
     setWidth('bcp-cur-fill', data.curPct);
     const marked = endPageClamped();
-    setText('bcp-target-text', marked ? '第 ' + marked + '/' + data.count + ' P' : '全部 ' + data.count + 'P');
+    const pending = state.picking ? state.pendingEndPage : null;
+    if (state.picking) {
+      setText(
+        'bcp-target-text',
+        pending != null ? '第 ' + pending + '/' + data.count + ' P' : '点击右侧选集选择目标P'
+      );
+    } else {
+      setText('bcp-target-text', marked ? '第 ' + marked + '/' + data.count + ' P' : '全部 ' + data.count + 'P');
+    }
+    const setBtn = document.getElementById('bcp-set-target');
+    const saveBtn = document.getElementById('bcp-save-target');
+    const cancelBtn = document.getElementById('bcp-cancel-pick');
     const clearBtn = document.getElementById('bcp-clear-target');
-    if (clearBtn) clearBtn.hidden = !marked;
+    if (setBtn) setBtn.hidden = state.picking;
+    if (saveBtn) saveBtn.hidden = !state.picking || pending == null;
+    if (cancelBtn) cancelBtn.hidden = !state.picking;
+    if (clearBtn) clearBtn.hidden = state.picking || !marked;
+    refreshRowMarks();
   }
 
   function tick() {
@@ -399,11 +451,11 @@
       !!state.pages &&
       ((info.bvid && state.bvid === info.bvid) || (!info.bvid && info.aid && state.aid === info.aid));
     if (!sameVideo) {
+      exitPickMode();
       state.pages = null;
       state.bvid = info.bvid;
       state.aid = info.aid;
       state.currentP = info.p;
-      closeTargetEditor();
       loadPages(info);
     } else {
       state.currentP = info.p;
