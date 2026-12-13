@@ -48,7 +48,7 @@
 
 .bcp-progress .bcp-bar-thin {
   height: 3px;
-  margin: 2px 0 1px;
+  margin: 2px 0 4px;
 }
 
 .bcp-progress .bcp-fill {
@@ -64,4 +64,87 @@
 
 .bcp-progress .bcp-fill-cur {
   background: #fb7299;
+}
+
+.bcp-progress [hidden] {
+  display: none !important;
+}
+
+.bcp-progress .bcp-target {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #61666d;
+}
+
+.bcp-progress .bcp-target-text {
+  font-size: 12px;
+}
+
+.bcp-progress .bcp-target-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bcp-progress .bcp-link {
+  border: 0;
+  background: none;
+  padding: 1px 0;
+  margin: 0;
+  color: #00aeec;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.bcp-progress .bcp-link:hover {
+  text-decoration: underline;
+}
+
+.bcp-progress .bcp-link-quiet {
+  color: #9499a0;
+}
+
+.bcp-progress .bcp-target-editor {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #61666d;
+}
+
+.bcp-progress .bcp-target-editor input {
+  width: 56px;
+  padding: 2px 6px;
+  border: 1px solid #e3e5e7;
+  border-radius: 4px;
+  background: #fff;
+  color: #18191c;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.bcp-progress .bcp-btn {
+  border: 0;
+  border-radius: 4px;
+  padding: 3px 10px;
+  background: #00aeec;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.bcp-progress .bcp-btn:hover {
+  background: #00a1d6;
 }

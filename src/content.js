@@ -15,6 +15,8 @@
     currentP: 1,
     loadingKey: null,
     video: null,
+    endPage: null,
+    markLoadedKey: null,
   };
 
   function parseLocation() {
@@ -32,6 +34,74 @@
 
   function keyOf(info) {
     return info.bvid || 'av' + info.aid;
+  }
+
+  function markKeyFor(info) {
+    return 'bcp:endPage:' + keyOf(info);
+  }
+
+  function endPageClamped() {
+    if (!state.pages || !state.endPage) return null;
+    return Math.min(Math.max(Math.floor(state.endPage), 1), state.pages.length);
+  }
+
+  function loadMark(info) {
+    const key = markKeyFor(info);
+    state.endPage = null;
+    try {
+      chrome.storage.local.get(key, (result) => {
+        if (chrome.runtime.lastError) return;
+        const infoNow = parseLocation();
+        if (!infoNow || markKeyFor(infoNow) !== key) return;
+        const value = result ? result[key] : undefined;
+        state.endPage = Number.isFinite(value) && value >= 1 ? Math.floor(value) : null;
+        updateUi();
+      });
+    } catch {
+      state.endPage = null;
+    }
+  }
+
+  function ensureMarkLoaded(info) {
+    const key = markKeyFor(info);
+    if (state.markLoadedKey === key) return;
+    state.markLoadedKey = key;
+    loadMark(info);
+  }
+
+  function setMark(page) {
+    const info = parseLocation();
+    if (!info) return;
+    state.endPage = page;
+    try {
+      chrome.storage.local.set({ [markKeyFor(info)]: page });
+    } catch {
+    }
+    updateUi();
+  }
+
+  function clearMark() {
+    const info = parseLocation();
+    if (!info) return;
+    state.endPage = null;
+    try {
+      chrome.storage.local.remove(markKeyFor(info));
+    } catch {
+    }
+    updateUi();
+  }
+
+  if (chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName !== 'local') return;
+      const info = parseLocation();
+      if (!info) return;
+      const key = markKeyFor(info);
+      if (!Object.prototype.hasOwnProperty.call(changes, key)) return;
+      const next = changes[key].newValue;
+      state.endPage = Number.isFinite(next) && next >= 1 ? Math.floor(next) : null;
+      updateUi();
+    });
   }
 
   function normalizePages(list) {
@@ -126,18 +196,95 @@
     root.className = 'bcp-progress';
     root.innerHTML = [
       '<div class="bcp-line">',
+      '  <span class="bcp-label">本P</span>',
+      '  <span class="bcp-pct bcp-pct-cur" id="bcp-cur-pct">--</span>',
+      '</div>',
+      '<div class="bcp-bar bcp-bar-thin"><div class="bcp-fill bcp-fill-cur" id="bcp-cur-fill"></div></div>',
+      '<div class="bcp-line">',
       '  <span class="bcp-label">总进度</span>',
       '  <span class="bcp-part" id="bcp-part"></span>',
       '  <span class="bcp-pct" id="bcp-total-pct">--</span>',
       '</div>',
       '<div class="bcp-bar"><div class="bcp-fill bcp-fill-total" id="bcp-total-fill"></div></div>',
-      '<div class="bcp-line">',
-      '  <span class="bcp-label">本P</span>',
-      '  <span class="bcp-pct bcp-pct-cur" id="bcp-cur-pct">--</span>',
+      '<div class="bcp-target">',
+      '  <span class="bcp-label">目标</span>',
+      '  <span class="bcp-target-text" id="bcp-target-text" aria-live="polite"></span>',
+      '  <span class="bcp-target-actions">',
+      '    <button type="button" class="bcp-link" id="bcp-set-target">设置</button>',
+      '    <button type="button" class="bcp-link bcp-link-quiet" id="bcp-clear-target" hidden>清除</button>',
+      '  </span>',
       '</div>',
-      '<div class="bcp-bar bcp-bar-thin"><div class="bcp-fill bcp-fill-cur" id="bcp-cur-fill"></div></div>',
+      '<div class="bcp-target-editor" id="bcp-target-editor" hidden>',
+      '  <span>看到第</span>',
+      '  <input type="number" id="bcp-target-input" min="1" inputmode="numeric" aria-label="终点P号">',
+      '  <span>P 结束</span>',
+      '  <button type="button" class="bcp-btn" id="bcp-target-save">确定</button>',
+      '  <button type="button" class="bcp-link" id="bcp-target-cancel">取消</button>',
+      '</div>',
     ].join('');
+    bindTargetUi(root);
     return root;
+  }
+
+  function bindTargetUi(root) {
+    const setBtn = root.querySelector('#bcp-set-target');
+    const clearBtn = root.querySelector('#bcp-clear-target');
+    const saveBtn = root.querySelector('#bcp-target-save');
+    const cancelBtn = root.querySelector('#bcp-target-cancel');
+    const input = root.querySelector('#bcp-target-input');
+    if (setBtn) setBtn.addEventListener('click', openTargetEditor);
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        clearMark();
+        closeTargetEditor();
+      });
+    }
+    if (saveBtn) saveBtn.addEventListener('click', commitTargetEditor);
+    if (cancelBtn) cancelBtn.addEventListener('click', closeTargetEditor);
+    if (input) {
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          commitTargetEditor();
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          closeTargetEditor();
+        }
+      });
+    }
+  }
+
+  function openTargetEditor() {
+    if (!state.pages || state.pages.length <= 1) return;
+    const root = document.getElementById(ROOT_ID);
+    if (!root) return;
+    const editor = root.querySelector('#bcp-target-editor');
+    const input = root.querySelector('#bcp-target-input');
+    if (!editor || !input) return;
+    const current = endPageClamped() || Math.min(Math.max(state.currentP, 1), state.pages.length);
+    input.max = String(state.pages.length);
+    input.value = String(current);
+    editor.hidden = false;
+    input.focus();
+    input.select();
+  }
+
+  function closeTargetEditor() {
+    const root = document.getElementById(ROOT_ID);
+    const editor = root && root.querySelector('#bcp-target-editor');
+    if (editor) editor.hidden = true;
+  }
+
+  function commitTargetEditor() {
+    if (!state.pages || state.pages.length <= 1) return;
+    const root = document.getElementById(ROOT_ID);
+    const input = root && root.querySelector('#bcp-target-input');
+    if (!input) return;
+    const raw = parseInt(input.value, 10);
+    if (!Number.isFinite(raw)) return;
+    const page = Math.min(Math.max(raw, 1), state.pages.length);
+    setMark(page);
+    closeTargetEditor();
   }
 
   function insertPoint() {
@@ -192,17 +339,26 @@
     const part = Math.min(Math.max(state.currentP, 1), count);
     const idx = part - 1;
     const curDuration = state.pages[idx].duration || 0;
-    const totalDuration = state.pages.reduce((sum, pg) => sum + (pg.duration || 0), 0);
-    if (totalDuration <= 0) return null;
-    const prevDuration = state.pages
-      .slice(0, idx)
+    const marked = endPageClamped();
+    const endPage = marked || count;
+    const targetDuration = state.pages
+      .slice(0, endPage)
       .reduce((sum, pg) => sum + (pg.duration || 0), 0);
+    if (targetDuration <= 0) return null;
     const position = video && Number.isFinite(video.currentTime) ? Math.max(0, video.currentTime) : 0;
-    const watched = prevDuration + (curDuration > 0 ? Math.min(position, curDuration) : position);
-    const totalPct = Math.min(100, Math.max(0, (watched / totalDuration) * 100));
+    let watched;
+    if (part > endPage) {
+      watched = targetDuration;
+    } else {
+      const prevDuration = state.pages
+        .slice(0, idx)
+        .reduce((sum, pg) => sum + (pg.duration || 0), 0);
+      watched = prevDuration + (curDuration > 0 ? Math.min(position, curDuration) : position);
+    }
+    const totalPct = Math.min(100, Math.max(0, (watched / targetDuration) * 100));
     const curPct =
       curDuration > 0 ? Math.min(100, Math.max(0, (position / curDuration) * 100)) : 0;
-    return { totalPct, curPct, part, count };
+    return { totalPct, curPct, part, count, endPage: marked };
   }
 
   function setText(id, text) {
@@ -224,12 +380,18 @@
     setText('bcp-part', '第 ' + data.part + '/' + data.count + ' P');
     setWidth('bcp-total-fill', data.totalPct);
     setWidth('bcp-cur-fill', data.curPct);
+    const marked = endPageClamped();
+    setText('bcp-target-text', marked ? '第 ' + marked + '/' + data.count + ' P' : '全部 ' + data.count + 'P');
+    const clearBtn = document.getElementById('bcp-clear-target');
+    if (clearBtn) clearBtn.hidden = !marked;
   }
 
   function tick() {
     const info = parseLocation();
     if (!info) {
       state.pages = null;
+      state.endPage = null;
+      state.markLoadedKey = null;
       removeUi();
       return;
     }
@@ -241,10 +403,12 @@
       state.bvid = info.bvid;
       state.aid = info.aid;
       state.currentP = info.p;
+      closeTargetEditor();
       loadPages(info);
     } else {
       state.currentP = info.p;
     }
+    ensureMarkLoaded(info);
     const video = state.video && state.video.isConnected ? state.video : findVideo();
     state.video = video || null;
     ensureUi();
@@ -257,6 +421,7 @@
     state.bvid = info.bvid;
     state.aid = info.aid;
     state.currentP = info.p;
+    ensureMarkLoaded(info);
     loadPages(info);
     ensureUi();
     updateUi();
