@@ -211,6 +211,7 @@
       '<div class="bcp-target">',
       '  <span class="bcp-label">目标</span>',
       '  <span class="bcp-target-text" id="bcp-target-text" aria-live="polite"></span>',
+      '  <span class="bcp-remain" id="bcp-remain" hidden></span>',
       '  <span class="bcp-target-actions">',
       '    <button type="button" class="bcp-link" id="bcp-set-target">设置</button>',
       '    <button type="button" class="bcp-btn" id="bcp-save-target" hidden>保存</button>',
@@ -395,7 +396,26 @@
     const totalPct = Math.min(100, Math.max(0, (watched / targetDuration) * 100));
     const curPct =
       curDuration > 0 ? Math.min(100, Math.max(0, (position / curDuration) * 100)) : 0;
-    return { totalPct, curPct, part, count, endPage: marked };
+    const pending = state.picking ? state.pendingEndPage : null;
+    const remainEnd = pending != null ? Math.min(Math.max(pending, 1), count) : endPage;
+    let remainingSeconds = 0;
+    if (part <= remainEnd) {
+      remainingSeconds =
+        curDuration > 0 ? Math.max(0, curDuration - Math.min(position, curDuration)) : 0;
+      for (let i = idx + 1; i < remainEnd; i++) {
+        remainingSeconds += state.pages[i].duration || 0;
+      }
+    }
+    return { totalPct, curPct, part, count, endPage: marked, remainingSeconds };
+  }
+
+  function formatRemain(seconds) {
+    const total = Math.max(0, Math.ceil(seconds));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    return m + ':' + String(s).padStart(2, '0');
   }
 
   function setText(id, text) {
@@ -435,6 +455,19 @@
     if (saveBtn) saveBtn.hidden = !state.picking || pending == null;
     if (cancelBtn) cancelBtn.hidden = !state.picking;
     if (clearBtn) clearBtn.hidden = state.picking || !marked;
+    const remainEl = document.getElementById('bcp-remain');
+    if (remainEl) {
+      const hideRemain = state.picking && pending == null;
+      remainEl.hidden = hideRemain;
+      if (!hideRemain) {
+        const focusEnd = pending != null ? pending : marked;
+        remainEl.textContent =
+          focusEnd != null && data.remainingSeconds <= 0
+            ? '已达成'
+            : '剩余 ' + formatRemain(data.remainingSeconds);
+        remainEl.title = pending != null ? '到选定P结束' : focusEnd ? '到目标P结束' : '到课程结束';
+      }
+    }
     refreshRowMarks();
   }
 

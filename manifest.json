@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "B站网课进度条",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "在多P网课的视频选集上方显示课程总进度与当前P进度",
   "permissions": [
     "storage"

@@ -84,6 +84,13 @@
   font-size: 12px;
 }
 
+.bcp-progress .bcp-remain {
+  color: #9499a0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .bcp-progress .bcp-target-actions {
   margin-left: auto;
   display: inline-flex;
