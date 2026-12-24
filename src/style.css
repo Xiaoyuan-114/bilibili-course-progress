@@ -134,24 +134,25 @@
   background: #00a1d6;
 }
 
-html.bcp-picking .video-pod__item {
+html.bcp-picking .video-pod__item,
+html.bcp-picking .page-item {
   cursor: crosshair !important;
 }
 
-.video-pod__item.bcp-target-row {
+.bcp-target-row {
   position: relative;
   background: rgba(0, 174, 236, 0.08) !important;
   box-shadow: inset 3px 0 0 #00aeec;
 }
 
-.video-pod__item.bcp-pick-row {
+.bcp-pick-row {
   position: relative;
   background: rgba(251, 114, 153, 0.1) !important;
   box-shadow: inset 3px 0 0 #fb7299;
 }
 
-.video-pod__item.bcp-target-row::after,
-.video-pod__item.bcp-pick-row::after {
+.bcp-target-row::after,
+.bcp-pick-row::after {
   position: absolute;
   right: 52px;
   top: 50%;
@@ -166,12 +167,12 @@ html.bcp-picking .video-pod__item {
   z-index: 3;
 }
 
-.video-pod__item.bcp-target-row::after {
+.bcp-target-row::after {
   content: "⚑ 目标";
   background: #00aeec;
 }
 
-.video-pod__item.bcp-pick-row::after {
+.bcp-pick-row::after {
   content: "⚑ 选定";
   background: #fb7299;
 }

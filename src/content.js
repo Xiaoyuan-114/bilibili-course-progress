@@ -241,9 +241,37 @@
 
   const PICK_EVENTS = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'];
 
+  function getPRows() {
+    const inner = Array.from(document.querySelectorAll('.page-list .simple-base-item.page-item'));
+    if (inner.length > 0) {
+      const active = inner.find((el) => el.classList.contains('active'));
+      if (active) {
+        const list = active.closest('.page-list');
+        if (list) return Array.from(list.querySelectorAll('.simple-base-item.page-item'));
+      }
+      return inner;
+    }
+    const simple = Array.from(document.querySelectorAll('.simple-base-item.video-pod__item'));
+    if (simple.length > 0) return simple;
+    return Array.from(document.querySelectorAll('.video-pod__item')).filter(
+      (el) => !el.classList.contains('pod-item') && !el.querySelector('.page-list')
+    );
+  }
+
+  function pRowForTarget(target) {
+    if (!(target instanceof Element)) return null;
+    const rows = getPRows();
+    if (rows.length === 0) return null;
+    const inner = target.closest('.page-list .simple-base-item.page-item');
+    if (inner && rows.includes(inner)) return inner;
+    const item = target.closest('.video-pod__item, .simple-base-item');
+    if (item && rows.includes(item)) return item;
+    return null;
+  }
+
   function pageForItem(item) {
     if (!state.pages || state.pages.length === 0) return null;
-    const items = Array.from(document.querySelectorAll('.video-pod__item'));
+    const items = getPRows();
     const idx = items.indexOf(item);
     if (idx >= 0 && state.pages[idx]) return state.pages[idx].page;
     const key = item.getAttribute('data-key');
@@ -264,7 +292,7 @@
   function onPickEvent(event) {
     if (!state.picking) return;
     if (!(event.target instanceof Element)) return;
-    const item = event.target.closest('.video-pod__item');
+    const item = pRowForTarget(event.target);
     if (!item) return;
     event.stopPropagation();
     event.stopImmediatePropagation();
@@ -280,6 +308,7 @@
 
   function enterPickMode() {
     if (!state.pages || state.pages.length <= 1 || state.picking) return;
+    if (getPRows().length === 0) return;
     state.picking = true;
     state.pendingEndPage = null;
     document.documentElement.classList.add('bcp-picking');
@@ -313,7 +342,7 @@
   }
 
   function refreshRowMarks() {
-    const items = Array.from(document.querySelectorAll('.video-pod__item'));
+    const items = getPRows();
     if (items.length === 0 || !state.pages) return;
     const marked = endPageClamped();
     const pending = state.picking ? state.pendingEndPage : null;
@@ -325,6 +354,15 @@
   }
 
   function insertPoint() {
+    const innerRow =
+      document.querySelector('.page-list .simple-base-item.page-item.active') ||
+      document.querySelector('.page-list .simple-base-item.page-item');
+    if (innerRow) {
+      const list = innerRow.closest('.page-list');
+      if (list && list.parentElement) return { el: list, before: true, sibling: true };
+      const multi = innerRow.closest('.multi-p');
+      if (multi && multi.parentElement) return { el: multi, before: true };
+    }
     const podHeader = document.querySelector('.video-pod__header');
     if (podHeader && podHeader.parentElement) return { el: podHeader, before: false };
     const pod = document.querySelector('.video-pod');
@@ -352,13 +390,26 @@
       removeUi();
       return;
     }
-    const existing = document.getElementById(ROOT_ID);
-    if (existing && existing.isConnected) return;
-    const root = buildUi();
     const point = insertPoint();
     if (!point) return;
-    if (point.before) point.el.insertBefore(root, point.el.firstChild);
-    else point.el.insertAdjacentElement('afterend', root);
+    let root = document.getElementById(ROOT_ID);
+    if (!root) root = buildUi();
+    if (point.before) {
+      if (point.sibling) {
+        const parent = point.el.parentElement;
+        if (!parent) return;
+        if (root.parentElement !== parent || root.nextElementSibling !== point.el) {
+          parent.insertBefore(root, point.el);
+        }
+      } else if (root.parentElement !== point.el || point.el.firstElementChild !== root) {
+        point.el.insertBefore(root, point.el.firstChild);
+      }
+    } else if (
+      root.parentElement !== point.el.parentElement ||
+      root.previousElementSibling !== point.el
+    ) {
+      point.el.insertAdjacentElement('afterend', root);
+    }
   }
 
   function findVideo() {
